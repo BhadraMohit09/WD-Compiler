@@ -2,169 +2,172 @@
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import {
   setActiveSection,
-  toggleFullscreen,
+  setPresentationMode,
   resetProject,
   toggleAutoRun,
 } from '../store/compilerSlice';
+import { AppSection } from '../types';
 import {
   Play,
   RotateCcw,
-  Maximize2,
-  Minimize2,
-  FolderOpen,
   Share2,
   BookOpen,
   Code2,
   Save,
+  Home,
+  FolderKanban,
+  Target,
+  Presentation,
 } from 'lucide-react';
 
 interface NavbarProps {
   onRun: () => void;
   onSave: () => void;
-  onOpenProjects: () => void;
   onOpenShare: () => void;
+  onRequestPresentation: () => void;
 }
+
+const NAV_ITEMS: { id: AppSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'home', label: 'Home', icon: Home },
+  { id: 'learn', label: 'Learn', icon: BookOpen },
+  { id: 'playground', label: 'Playground', icon: Code2 },
+  { id: 'practice', label: 'Practice', icon: Target },
+  { id: 'projects', label: 'My Projects', icon: FolderKanban },
+];
 
 export const Navbar: React.FC<NavbarProps> = ({
   onRun,
   onSave,
-  onOpenProjects,
   onOpenShare,
+  onRequestPresentation,
 }) => {
   const dispatch = useAppDispatch();
-  const { activeSection, isFullscreen, autoRun, saveStatus, currentProject } =
+  const { activeSection, autoRun, saveStatus, currentProject } =
     useAppSelector((state) => state.compiler);
 
   return (
-    <header className="h-14 border-b border-slate-800 bg-slate-950 px-3 sm:px-4 flex items-center justify-between gap-2 shrink-0">
-      {/* Left: Brand & Section Switcher */}
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-sm">
-            WD
-          </div>
-          <span className="font-semibold text-slate-100 hidden sm:inline text-sm md:text-base truncate">
-            Classroom Playground
-          </span>
-        </div>
-
-        <nav className="flex items-center bg-slate-900 p-1 rounded-lg border border-slate-800">
+    <header className="border-b border-slate-200 bg-white shrink-0 z-20">
+      <div className="h-14 px-3 sm:px-4 flex items-center justify-between gap-2">
+        {/* Left: Brand & Navigation */}
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           <button
             type="button"
-            onClick={() => dispatch(setActiveSection('playground'))}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors min-h-[34px] ${
-              activeSection === 'playground'
-                ? 'bg-blue-600 text-white'
-                : 'text-slate-300 hover:text-white'
-            }`}
+            onClick={() => dispatch(setActiveSection('home'))}
+            className="flex items-center gap-2 shrink-0 text-left"
           >
-            <Code2 className="w-4 h-4" />
-            <span>Playground</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => dispatch(setActiveSection('learn'))}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors min-h-[34px] ${
-              activeSection === 'learn'
-                ? 'bg-blue-600 text-white'
-                : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            <BookOpen className="w-4 h-4" />
-            <span>Learn</span>
-          </button>
-        </nav>
-      </div>
-
-      {/* Right: Playground Actions */}
-      {activeSection === 'playground' && (
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <span
-            className="hidden lg:inline-block text-xs text-slate-400 max-w-[160px] truncate mr-1"
-            title={currentProject.title}
-          >
-            {currentProject.title}
-          </span>
-
-          <button
-            type="button"
-            onClick={() => dispatch(toggleAutoRun())}
-            title="Toggle Auto-Run"
-            className={`hidden md:inline-flex items-center px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors min-h-[36px] ${
-              autoRun
-                ? 'border-emerald-700 bg-emerald-950/60 text-emerald-300'
-                : 'border-slate-700 bg-slate-900 text-slate-400'
-            }`}
-          >
-            Auto: {autoRun ? 'ON' : 'OFF'}
-          </button>
-
-          <button
-            type="button"
-            onClick={onRun}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-medium transition-colors min-h-[36px]"
-          >
-            <Play className="w-3.5 h-3.5 fill-current" />
-            <span>Run</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => dispatch(resetProject())}
-            title="Reset Code"
-            className="p-2 rounded-md bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onSave}
-            title={saveStatus === 'saving' ? 'Saving...' : 'Save Project'}
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 text-xs font-medium transition-colors min-h-[36px]"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">
-              {saveStatus === 'saving'
-                ? 'Saving'
-                : saveStatus === 'unsaved'
-                ? 'Save*'
-                : 'Saved'}
+            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-sm">
+              WD
+            </div>
+            <span className="font-semibold text-slate-900 hidden sm:inline text-sm md:text-base">
+              WD Compiler
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenProjects}
-            title="Saved Projects"
-            className="p-2 rounded-md bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center"
+          <nav
+            aria-label="Primary"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar py-1"
           >
-            <FolderOpen className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenShare}
-            title="Share Code"
-            className="p-2 rounded-md bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center"
-          >
-            <Share2 className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => dispatch(toggleFullscreen())}
-            title={isFullscreen ? 'Exit Fullscreen' : 'Classroom Fullscreen'}
-            className="hidden md:flex p-2 rounded-md bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-colors min-h-[36px] min-w-[36px] items-center justify-center"
-          >
-            {isFullscreen ? (
-              <Minimize2 className="w-4 h-4" />
-            ) : (
-              <Maximize2 className="w-4 h-4" />
-            )}
-          </button>
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => dispatch(setActiveSection(item.id))}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs sm:text-sm font-medium whitespace-nowrap transition-colors min-h-[34px] shrink-0 ${
+                    active
+                      ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
         </div>
-      )}
+
+        {/* Right: Playground Actions */}
+        {activeSection === 'playground' && (
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span
+              className="hidden xl:inline-block text-xs text-slate-500 max-w-[140px] truncate mr-1"
+              title={currentProject.title}
+            >
+              {currentProject.title}
+            </span>
+
+            <button
+              type="button"
+              onClick={() => dispatch(toggleAutoRun())}
+              title="Toggle Auto-Run"
+              className={`hidden lg:inline-flex items-center px-2.5 py-1.5 rounded-md text-xs font-medium border transition-colors min-h-[34px] ${
+                autoRun
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border-slate-200 bg-slate-50 text-slate-600'
+              }`}
+            >
+              Auto: {autoRun ? 'ON' : 'OFF'}
+            </button>
+
+            <button
+              type="button"
+              onClick={onRun}
+              title="Run Code (Ctrl+Enter)"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-medium transition-colors min-h-[34px]"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>Run</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onSave}
+              title="Save Project (Ctrl+S)"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs sm:text-sm font-medium transition-colors min-h-[34px]"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">
+                {saveStatus === 'saved' ? 'Saved' : 'Save'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onRequestPresentation}
+              title="Classroom Presentation Mode"
+              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium transition-colors min-h-[34px]"
+            >
+              <Presentation className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Present</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenShare}
+              title="Share or Export HTML"
+              className="hidden sm:flex items-center justify-center p-1.5 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 min-h-[34px] min-w-[34px]"
+            >
+              <Share2 className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (confirm('Reset editor to starter code?')) {
+                  dispatch(resetProject());
+                }
+              }}
+              title="Reset to Starter Code"
+              className="hidden md:flex items-center justify-center p-1.5 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 min-h-[34px] min-w-[34px]"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+      </div>
     </header>
   );
 };

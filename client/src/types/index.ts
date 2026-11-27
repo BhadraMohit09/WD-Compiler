@@ -23,7 +23,9 @@ export type EditorTheme =
   | 'sepia-paper'
   | 'midnight-blue';
 
-export type AppSection = 'playground' | 'learn';
+export type AppSection = 'home' | 'learn' | 'playground' | 'practice' | 'projects';
+
+export type SaveStatus = 'saved' | 'saving' | 'unsaved' | 'error';
 
 export interface ConsoleMessage {
   id: string;

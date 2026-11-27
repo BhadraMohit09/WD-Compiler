@@ -7,10 +7,9 @@ import {
   EditorTheme,
   AppSection,
   ConsoleMessage,
+  SaveStatus,
 } from '../types';
-
-const STORAGE_KEY = 'wd_classroom_project';
-const PREFS_KEY = 'wd_classroom_prefs';
+import { getActiveProject, loadPrefs } from '../utils/projectStorage';
 
 export const DEFAULT_PROJECT: Project = {
   _id: 'default-1',
@@ -111,63 +110,6 @@ btn?.addEventListener('click', () => {
 console.log('Playground ready.');`,
 };
 
-function loadSavedProject(): Project {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed.html === 'string' && typeof parsed.css === 'string' && typeof parsed.js === 'string') {
-        return parsed;
-      }
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  return DEFAULT_PROJECT;
-}
-
-const VALID_THEMES: EditorTheme[] = [
-  'light-classic',
-  'dark-slate',
-  'high-contrast',
-  'sepia-paper',
-  'midnight-blue',
-];
-
-function loadPrefs(): { editorFontSize: number; editorTheme: EditorTheme } {
-  try {
-    const raw = localStorage.getItem(PREFS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        editorFontSize: typeof parsed.editorFontSize === 'number' ? parsed.editorFontSize : 14,
-        editorTheme: VALID_THEMES.includes(parsed.editorTheme)
-          ? parsed.editorTheme
-          : 'light-classic',
-      };
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  return { editorFontSize: 14, editorTheme: 'light-classic' };
-}
-
-function persistProject(project: Project) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-function persistPrefs(editorFontSize: number, editorTheme: EditorTheme) {
-  try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ editorFontSize, editorTheme }));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
 interface CompilerState {
   currentProject: Project;
   activeLanguage: EditorLanguage;
@@ -175,11 +117,12 @@ interface CompilerState {
   viewMode: ViewMode;
   activeSection: AppSection;
   isFullscreen: boolean;
+  isPresentationMode: boolean;
   editorFontSize: number;
   editorTheme: EditorTheme;
   autoRun: boolean;
   isCompiling: boolean;
-  saveStatus: 'saved' | 'saving' | 'unsaved';
+  saveStatus: SaveStatus;
   consoleOpen: boolean;
   consoleMessages: ConsoleMessage[];
   splitPercent: number;
@@ -188,12 +131,13 @@ interface CompilerState {
 const prefs = loadPrefs();
 
 const initialState: CompilerState = {
-  currentProject: loadSavedProject(),
+  currentProject: getActiveProject(DEFAULT_PROJECT),
   activeLanguage: 'html',
   deviceMode: 'fit',
   viewMode: 'both',
-  activeSection: 'playground',
+  activeSection: 'home',
   isFullscreen: false,
+  isPresentationMode: false,
   editorFontSize: prefs.editorFontSize,
   editorTheme: prefs.editorTheme,
   autoRun: true,
@@ -211,23 +155,20 @@ export const compilerSlice = createSlice({
     setCurrentProject: (state, action: PayloadAction<Project>) => {
       state.currentProject = action.payload;
       state.saveStatus = 'saved';
-      persistProject(state.currentProject);
+      state.consoleMessages = [];
     },
     updateProjectTitle: (state, action: PayloadAction<string>) => {
       state.currentProject.title = action.payload;
       state.saveStatus = 'unsaved';
-      persistProject(state.currentProject);
     },
     updateCode: (state, action: PayloadAction<{ lang: EditorLanguage; code: string }>) => {
       state.currentProject[action.payload.lang] = action.payload.code;
       state.saveStatus = 'unsaved';
-      persistProject(state.currentProject);
     },
     resetProject: (state) => {
       state.currentProject = { ...DEFAULT_PROJECT, _id: 'default-' + Date.now() };
       state.saveStatus = 'saved';
       state.consoleMessages = [];
-      persistProject(state.currentProject);
     },
     setActiveLanguage: (state, action: PayloadAction<EditorLanguage>) => {
       state.activeLanguage = action.payload;
@@ -244,13 +185,17 @@ export const compilerSlice = createSlice({
     toggleFullscreen: (state) => {
       state.isFullscreen = !state.isFullscreen;
     },
+    setPresentationMode: (state, action: PayloadAction<boolean>) => {
+      state.isPresentationMode = action.payload;
+      if (action.payload) {
+        state.isFullscreen = true;
+      }
+    },
     setEditorFontSize: (state, action: PayloadAction<number>) => {
-      state.editorFontSize = Math.min(24, Math.max(12, action.payload));
-      persistPrefs(state.editorFontSize, state.editorTheme);
+      state.editorFontSize = Math.min(28, Math.max(12, action.payload));
     },
     setEditorTheme: (state, action: PayloadAction<EditorTheme>) => {
       state.editorTheme = action.payload;
-      persistPrefs(state.editorFontSize, state.editorTheme);
     },
     toggleAutoRun: (state) => {
       state.autoRun = !state.autoRun;
@@ -258,7 +203,7 @@ export const compilerSlice = createSlice({
     setIsCompiling: (state, action: PayloadAction<boolean>) => {
       state.isCompiling = action.payload;
     },
-    setSaveStatus: (state, action: PayloadAction<'saved' | 'saving' | 'unsaved'>) => {
+    setSaveStatus: (state, action: PayloadAction<SaveStatus>) => {
       state.saveStatus = action.payload;
     },
     setConsoleOpen: (state, action: PayloadAction<boolean>) => {
@@ -289,6 +234,7 @@ export const {
   setViewMode,
   setActiveSection,
   toggleFullscreen,
+  setPresentationMode,
   setEditorFontSize,
   setEditorTheme,
   toggleAutoRun,

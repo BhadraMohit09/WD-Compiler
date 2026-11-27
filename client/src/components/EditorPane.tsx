@@ -1,4 +1,4 @@
-﻿import React, { useState, useRef } from 'react';
+﻿import React, { useState, useRef, useEffect, Suspense, lazy } from 'react';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import {
   setActiveLanguage,
@@ -7,10 +7,14 @@ import {
   setEditorTheme,
 } from '../store/compilerSlice';
 import { EditorLanguage, EditorTheme } from '../types';
-import { Copy, Check, Minus, Plus } from 'lucide-react';
+import { Copy, Check, Minus, Plus, ChevronDown, Palette } from 'lucide-react';
+
+const CodeMirrorEditor = lazy(() => import('./CodeMirrorEditor'));
 
 interface EditorPaneProps {
   onType: () => void;
+  onRun?: () => void;
+  onSave?: () => void;
 }
 
 const TABS: { id: EditorLanguage; label: string; shortLabel: string }[] = [
@@ -19,92 +23,52 @@ const TABS: { id: EditorLanguage; label: string; shortLabel: string }[] = [
   { id: 'js', label: 'JavaScript', shortLabel: 'JS' },
 ];
 
-const THEME_STYLES: Record<
-  EditorTheme,
-  {
-    label: string;
-    bg: string;
-    text: string;
-    gutterBg: string;
-    gutterText: string;
-    border: string;
-  }
-> = {
-  'light-classic': {
-    label: 'Classic (White / Black)',
-    bg: 'bg-white',
-    text: 'text-black placeholder-slate-400',
-    gutterBg: 'bg-slate-50',
-    gutterText: 'text-slate-400',
-    border: 'border-slate-200',
-  },
-  'dark-slate': {
-    label: 'Dark Slate',
-    bg: 'bg-slate-900',
-    text: 'text-slate-100 placeholder-slate-500',
-    gutterBg: 'bg-slate-950/60',
-    gutterText: 'text-slate-500',
-    border: 'border-slate-800',
-  },
-  'high-contrast': {
-    label: 'High Contrast (Black / White)',
-    bg: 'bg-black',
-    text: 'text-white placeholder-slate-500',
-    gutterBg: 'bg-black',
-    gutterText: 'text-amber-300',
-    border: 'border-slate-700',
-  },
-  'sepia-paper': {
-    label: 'Sepia Paper',
-    bg: 'bg-[#fdf6e3]',
-    text: 'text-[#1e293b] placeholder-[#94a3b8]',
-    gutterBg: 'bg-[#f5ebd1]',
-    gutterText: 'text-[#64748b]',
-    border: 'border-[#e6d8b5]',
-  },
-  'midnight-blue': {
-    label: 'Midnight Blue',
-    bg: 'bg-[#0a192f]',
-    text: 'text-[#e2e8f0] placeholder-[#64748b]',
-    gutterBg: 'bg-[#061021]',
-    gutterText: 'text-[#64748b]',
-    border: 'border-[#1e3a5f]',
-  },
-};
+const THEME_OPTIONS: {
+  value: EditorTheme;
+  label: string;
+  /** bg swatch colour */
+  bg: string;
+  /** text swatch colour */
+  text: string;
+  dark: boolean;
+}[] = [
+  { value: 'light-classic', label: 'Light Classic',   bg: '#ffffff', text: '#0f172a', dark: false },
+  { value: 'sepia-paper',   label: 'Sepia Paper',     bg: '#fdf6e3', text: '#3d2b1f', dark: false },
+  { value: 'dark-slate',    label: 'Dark Slate',      bg: '#282c34', text: '#abb2bf', dark: true  },
+  { value: 'midnight-blue', label: 'Midnight Blue',   bg: '#0a192f', text: '#ccd6f6', dark: true  },
+  { value: 'high-contrast', label: 'High Contrast',   bg: '#000000', text: '#ffffff', dark: true  },
+];
 
-export const EditorPane: React.FC<EditorPaneProps> = ({ onType }) => {
+export const EditorPane: React.FC<EditorPaneProps> = ({
+  onType,
+  onRun,
+  onSave,
+}) => {
   const dispatch = useAppDispatch();
   const { currentProject, activeLanguage, editorFontSize, editorTheme } =
     useAppSelector((state) => state.compiler);
 
   const [copied, setCopied] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const themeDropdownRef = useRef<HTMLDivElement>(null);
 
   const code = currentProject[activeLanguage];
-  const lineCount = Math.max(1, code.split('\n').length);
-  const theme = THEME_STYLES[editorTheme] || THEME_STYLES['light-classic'];
+  const activeTheme = THEME_OPTIONS.find((t) => t.value === editorTheme) ?? THEME_OPTIONS[0];
 
-  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    dispatch(updateCode({ lang: activeLanguage, code: e.target.value }));
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (themeDropdownRef.current && !themeDropdownRef.current.contains(e.target as Node)) {
+        setThemeOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const handleChange = (nextValue: string) => {
+    dispatch(updateCode({ lang: activeLanguage, code: nextValue }));
     onType();
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      const target = e.currentTarget;
-      const start = target.selectionStart;
-      const end = target.selectionEnd;
-      const nextValue = code.substring(0, start) + '  ' + code.substring(end);
-      dispatch(updateCode({ lang: activeLanguage, code: nextValue }));
-      onType();
-      requestAnimationFrame(() => {
-        if (textareaRef.current) {
-          textareaRef.current.selectionStart = start + 2;
-          textareaRef.current.selectionEnd = start + 2;
-        }
-      });
-    }
   };
 
   const handleCopy = async () => {
@@ -117,22 +81,29 @@ export const EditorPane: React.FC<EditorPaneProps> = ({ onType }) => {
     }
   };
 
+  const handleSelectTheme = (value: EditorTheme) => {
+    dispatch(setEditorTheme(value));
+    setThemeOpen(false);
+  };
+
   return (
-    <section className={`flex flex-col h-full w-full min-w-0 ${theme.bg}`}>
-      {/* Editor Tabs & Classroom Controls */}
-      <div className="flex flex-wrap items-center justify-between border-b border-slate-800 bg-slate-950 px-2 sm:px-3 py-1.5 gap-1.5 shrink-0">
-        <div className="flex items-center gap-1">
+    <section className="flex flex-col h-full w-full min-w-0 bg-white">
+      {/* ── Editor Toolbar ── */}
+      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-2 sm:px-3 py-1.5 gap-2 shrink-0">
+
+        {/* Language Tabs */}
+        <div className="flex items-center gap-1 min-w-0">
           {TABS.map((tab) => {
-            const isActive = activeLanguage === tab.id;
+            const active = activeLanguage === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => dispatch(setActiveLanguage(tab.id))}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors min-h-[34px] ${
-                  isActive
-                    ? 'bg-slate-800 text-white border border-slate-700'
-                    : 'text-slate-400 hover:text-slate-200'
+                className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition-colors min-h-[32px] ${
+                  active
+                    ? 'bg-white text-blue-700 border border-slate-200 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent'
                 }`}
               >
                 <span className="sm:hidden">{tab.shortLabel}</span>
@@ -142,95 +113,133 @@ export const EditorPane: React.FC<EditorPaneProps> = ({ onType }) => {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {/* Theme Selector */}
-          <select
-            aria-label="Editor Theme"
-            value={editorTheme}
-            onChange={(e) =>
-              dispatch(setEditorTheme(e.target.value as EditorTheme))
-            }
-            className="bg-slate-900 text-slate-200 border border-slate-800 rounded-md px-2 py-1 text-xs min-h-[32px] max-w-[130px] sm:max-w-none focus:outline-none focus:border-blue-500"
-          >
-            {Object.entries(THEME_STYLES).map(([key, val]) => (
-              <option key={key} value={key}>
-                {val.label}
-              </option>
-            ))}
-          </select>
+        {/* Controls */}
+        <div className="flex items-center gap-1.5 shrink-0">
 
-          {/* Font size controls */}
-          <div className="flex items-center bg-slate-900 border border-slate-800 rounded-md">
+          {/* ── Theme Picker ── */}
+          <div ref={themeDropdownRef} className="relative">
             <button
               type="button"
-              onClick={() => dispatch(setEditorFontSize(editorFontSize - 2))}
-              title="Decrease Font Size"
-              className="p-1.5 text-slate-300 hover:text-white min-h-[32px] min-w-[26px] flex items-center justify-center"
+              onClick={() => setThemeOpen((v) => !v)}
+              title="Change editor theme"
+              className="flex items-center gap-1.5 h-[32px] px-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 transition-colors text-xs font-medium text-slate-700"
             >
-              <Minus className="w-3.5 h-3.5" />
+              {/* colour swatch */}
+              <span
+                className="w-4 h-4 rounded-sm border border-slate-300 shrink-0 flex items-center justify-center"
+                style={{ backgroundColor: activeTheme.bg }}
+              >
+                <span
+                  className="text-[6px] font-black leading-none"
+                  style={{ color: activeTheme.text }}
+                >
+                  A
+                </span>
+              </span>
+              <span className="hidden sm:inline max-w-[90px] truncate">{activeTheme.label}</span>
+              <Palette className="sm:hidden w-3.5 h-3.5 text-slate-500" />
+              <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform ${themeOpen ? 'rotate-180' : ''}`} />
             </button>
-            <span className="text-xs text-slate-300 px-1 tabular-nums">
+
+            {themeOpen && (
+              <div className="absolute right-0 top-full mt-1 z-50 bg-white border border-slate-200 rounded-lg shadow-lg py-1 min-w-[180px]">
+                {THEME_OPTIONS.map((opt) => {
+                  const selected = opt.value === editorTheme;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => handleSelectTheme(opt.value)}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 text-left text-xs transition-colors ${
+                        selected
+                          ? 'bg-blue-50 text-blue-700'
+                          : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {/* swatch preview */}
+                      <span
+                        className="w-5 h-5 rounded border border-slate-200 shrink-0 flex items-center justify-center"
+                        style={{ backgroundColor: opt.bg }}
+                      >
+                        <span
+                          className="text-[7px] font-black leading-none"
+                          style={{ color: opt.text }}
+                        >
+                          A
+                        </span>
+                      </span>
+                      <span className="font-medium">{opt.label}</span>
+                      {selected && (
+                        <span className="ml-auto w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Font Size Control */}
+          <div className="flex items-center bg-white border border-slate-200 rounded-md h-[32px]">
+            <button
+              type="button"
+              onClick={() => dispatch(setEditorFontSize(editorFontSize - 1))}
+              title="Decrease font size"
+              className="px-1.5 text-slate-600 hover:text-slate-900 h-full flex items-center justify-center min-w-[26px]"
+            >
+              <Minus className="w-3 h-3" />
+            </button>
+            <span className="px-1 text-[11px] font-mono text-slate-700 select-none">
               {editorFontSize}px
             </span>
             <button
               type="button"
-              onClick={() => dispatch(setEditorFontSize(editorFontSize + 2))}
-              title="Increase Font Size"
-              className="p-1.5 text-slate-300 hover:text-white min-h-[32px] min-w-[26px] flex items-center justify-center"
+              onClick={() => dispatch(setEditorFontSize(editorFontSize + 1))}
+              title="Increase font size"
+              className="px-1.5 text-slate-600 hover:text-slate-900 h-full flex items-center justify-center min-w-[26px]"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-3 h-3" />
             </button>
           </div>
 
+          {/* Copy Button */}
           <button
             type="button"
             onClick={handleCopy}
-            title="Copy Code"
-            className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-medium min-h-[32px]"
+            title="Copy current tab code"
+            className="flex items-center gap-1 px-2.5 h-[32px] rounded-md bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium"
           >
             {copied ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="hidden sm:inline text-emerald-400">Copied</span>
-              </>
+              <Check className="w-3.5 h-3.5 text-emerald-600" />
             ) : (
-              <>
-                <Copy className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Copy</span>
-              </>
+              <Copy className="w-3.5 h-3.5" />
             )}
+            <span className="hidden sm:inline">
+              {copied ? 'Copied' : 'Copy'}
+            </span>
           </button>
         </div>
       </div>
 
-      {/* Code Editor Area */}
-      <div className="flex-1 flex min-h-0 overflow-hidden relative">
-        {/* Line Numbers */}
-        <div
-          aria-hidden="true"
-          style={{ fontSize: `${editorFontSize}px`, lineHeight: 1.6 }}
-          className={`hidden sm:block py-4 px-3 text-right select-none font-mono border-r overflow-hidden ${theme.gutterBg} ${theme.gutterText} ${theme.border}`}
+      {/* ── CodeMirror 6 Editor ── */}
+      <div className="flex-1 min-h-0 min-w-0 overflow-hidden">
+        <Suspense
+          fallback={
+            <div className="h-full w-full flex items-center justify-center text-xs text-slate-500 bg-white">
+              Loading editor…
+            </div>
+          }
         >
-          {Array.from({ length: lineCount }, (_, i) => (
-            <div key={i + 1}>{i + 1}</div>
-          ))}
-        </div>
-
-        {/* Textarea */}
-        <textarea
-          ref={textareaRef}
-          value={code}
-          onChange={handleChange}
-          onKeyDown={handleKeyDown}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoComplete="off"
-          autoCorrect="off"
-          aria-label={`${activeLanguage.toUpperCase()} code editor`}
-          style={{ fontSize: `${editorFontSize}px`, lineHeight: 1.6 }}
-          className={`flex-1 w-full h-full p-3 sm:p-4 font-mono resize-none focus:outline-none overflow-auto ${theme.bg} ${theme.text}`}
-          placeholder={`Write your ${activeLanguage.toUpperCase()} code here...`}
-        />
+          <CodeMirrorEditor
+            value={code}
+            language={activeLanguage}
+            fontSize={editorFontSize}
+            theme={editorTheme}
+            onChange={handleChange}
+            onRun={onRun}
+            onSave={onSave}
+          />
+        </Suspense>
       </div>
     </section>
   );

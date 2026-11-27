@@ -19,9 +19,13 @@ import {
 
 interface PreviewPaneProps {
   bundledSrc: string;
+  iframeRef: React.RefObject<HTMLIFrameElement>;
 }
 
-export const PreviewPane: React.FC<PreviewPaneProps> = ({ bundledSrc }) => {
+export const PreviewPane: React.FC<PreviewPaneProps> = ({
+  bundledSrc,
+  iframeRef,
+}) => {
   const dispatch = useAppDispatch();
   const { deviceMode, viewMode, consoleOpen, consoleMessages, isCompiling } =
     useAppSelector((state) => state.compiler);
@@ -30,33 +34,35 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({ bundledSrc }) => {
 
   const iframeWidthClass =
     deviceMode === 'mobile'
-      ? 'w-[375px] max-w-full border-x border-slate-300 shadow-lg'
+      ? 'w-[375px] max-w-full border-x border-slate-300 shadow-sm'
       : deviceMode === 'tablet'
-      ? 'w-[768px] max-w-full border-x border-slate-300 shadow-lg'
+      ? 'w-[768px] max-w-full border-x border-slate-300 shadow-sm'
       : 'w-full';
 
   return (
-    <section className="flex flex-col h-full w-full bg-slate-100">
+    <section className="flex flex-col h-full w-full min-w-0 bg-slate-100">
       {/* Preview Toolbar */}
-      <div className="flex items-center justify-between border-b border-slate-800 bg-slate-950 px-3 py-1.5 gap-2 shrink-0">
+      <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3 py-1.5 gap-2 shrink-0">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-slate-300">Preview</span>
+          <span className="text-xs font-semibold text-slate-700">Preview</span>
           {isCompiling && (
-            <span className="text-[11px] text-blue-400">Updating...</span>
+            <span className="text-[11px] text-blue-600 font-medium">
+              Updating...
+            </span>
           )}
         </div>
 
         <div className="flex items-center gap-1.5">
           {/* Device Width Switcher (Desktop) */}
-          <div className="hidden lg:flex items-center bg-slate-900 border border-slate-800 rounded-md p-0.5">
+          <div className="hidden lg:flex items-center bg-white border border-slate-200 rounded-md p-0.5">
             <button
               type="button"
               onClick={() => dispatch(setDeviceMode('fit'))}
               title="Full Width"
               className={`p-1.5 rounded text-xs ${
                 deviceMode === 'fit'
-                  ? 'bg-slate-800 text-white'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-slate-100 text-slate-900'
+                  : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               <Monitor className="w-3.5 h-3.5" />
@@ -67,8 +73,8 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({ bundledSrc }) => {
               title="Tablet Width (768px)"
               className={`p-1.5 rounded text-xs ${
                 deviceMode === 'tablet'
-                  ? 'bg-slate-800 text-white'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-slate-100 text-slate-900'
+                  : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               <Tablet className="w-3.5 h-3.5" />
@@ -79,8 +85,8 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({ bundledSrc }) => {
               title="Mobile Width (375px)"
               className={`p-1.5 rounded text-xs ${
                 deviceMode === 'mobile'
-                  ? 'bg-slate-800 text-white'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-slate-100 text-slate-900'
+                  : 'text-slate-500 hover:text-slate-900'
               }`}
             >
               <Smartphone className="w-3.5 h-3.5" />
@@ -93,8 +99,8 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({ bundledSrc }) => {
             onClick={() => dispatch(setConsoleOpen(!consoleOpen))}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs font-medium min-h-[32px] ${
               consoleOpen
-                ? 'bg-slate-800 text-white border-slate-700'
-                : 'bg-slate-900 text-slate-300 border-slate-800 hover:text-white'
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
             }`}
           >
             <Terminal className="w-3.5 h-3.5" />
@@ -114,7 +120,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({ bundledSrc }) => {
               dispatch(setViewMode(viewMode === 'preview' ? 'both' : 'preview'))
             }
             title={viewMode === 'preview' ? 'Show Split View' : 'Expand Preview'}
-            className="hidden md:flex p-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 min-h-[32px] min-w-[32px] items-center justify-center"
+            className="hidden md:flex p-1.5 rounded-md bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 min-h-[32px] min-w-[32px] items-center justify-center"
           >
             {viewMode === 'preview' ? (
               <Minimize2 className="w-3.5 h-3.5" />
@@ -126,8 +132,9 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({ bundledSrc }) => {
       </div>
 
       {/* Sandboxed Iframe Container */}
-      <div className="flex-1 min-h-0 flex justify-center bg-slate-200 overflow-auto">
+      <div className="flex-1 min-h-0 flex justify-center bg-slate-200/70 overflow-auto">
         <iframe
+          ref={iframeRef}
           title="Student Code Preview"
           srcDoc={bundledSrc}
           sandbox="allow-scripts allow-modals"
@@ -137,7 +144,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({ bundledSrc }) => {
 
       {/* Collapsible Console Panel */}
       {consoleOpen && (
-        <div className="h-44 border-t border-slate-800 bg-slate-950 text-slate-200 flex flex-col shrink-0">
+        <div className="h-44 border-t border-slate-200 bg-slate-950 text-slate-200 flex flex-col shrink-0">
           <div className="flex items-center justify-between px-3 py-1.5 border-b border-slate-800 text-xs">
             <span className="font-medium text-slate-300">
               JavaScript Console ({consoleMessages.length})
